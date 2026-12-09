@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="carbon">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>REPO CITY · 代码微缩城市测绘仪 — SHOGAN LAB</title>
+<meta name="description" content="将任意 GitHub 仓库或本地代码目录实时可视化为精密工业风等距立体微缩城市。零构建纯静态，支持自由环绕、建筑检视、源码预览与高清测绘海报导出。">
+<meta name="theme-color" content="#0c0d0f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230c0d0f'/><polygon points='32,12 52,23 32,34 12,23' fill='%23ff4f00'/><polygon points='12,23 32,34 32,52 12,41' fill='%23cc3f00'/><polygon points='52,23 32,34 32,52 52,41' fill='%238c2b00'/></svg>">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<!-- ═══════════ 顶部精密仪器控制栏 ═══════════ -->
+<header class="topbar" id="topbar">
+  <div class="top-left">
+    <a class="brand" href="#top" id="brandReset" title="重置视角">
+      <span class="brand-cube" aria-hidden="true"></span>
+      <span class="brand-text">
+        <strong>REPO CITY</strong>
+        <em>SHOGAN LAB // NO.02</em>
+      </span>
+    </a>
+
+    <form class="repo-form" id="repoForm" autocomplete="off">
+      <span class="repo-prefix" aria-hidden="true">GH://</span>
+      <input
+        class="repo-input"
+        id="repoInput"
+        type="text"
+        value="JuanShogan/tools-showcase"
+        placeholder="owner/repo 或粘贴 GitHub 链接…"
+        data-i18n-placeholder="top.repoPlaceholder"
+        spellcheck="false"
+        aria-label="GitHub 仓库名称或链接"
+      >
+      <button class="btn-primary" id="buildBtn" type="submit">
+        <span data-i18n="top.build">测绘建城</span>
+      </button>
+    </form>
+
+    <label class="util-btn local-btn" for="localFolderInput" data-i18n-title="top.localTip" title="选择本地代码目录，零上传浏览器直出 3D 城市">
+      <span class="btn-ico" aria-hidden="true">⊞</span>
+      <span data-i18n="top.local">本地目录</span>
+      <input id="localFolderInput" type="file" webkitdirectory directory multiple hidden>
+    </label>
+  </div>
+
+  <div class="top-right">
+    <button class="util-btn" id="searchTrigger" type="button" data-i18n-title="top.searchTip" title="搜索建筑与文件 (Ctrl+K 或 /)">
+      <span class="btn-ico" aria-hidden="true">⌕</span>
+      <span class="hide-sm" data-i18n="top.search">寻楼</span>
+      <kbd id="searchKbd">/</kbd>
+    </button>
+
+    <div class="seg-group" role="group" aria-label="工业皮肤切换">
+      <button class="seg-btn active" type="button" data-theme-set="carbon" data-i18n-title="theme.carbon" title="曜石信号橙">
+        <i class="swatch swatch-carbon"></i><span class="hide-md">C</span>
+      </button>
+      <button class="seg-btn" type="button" data-theme-set="braun" data-i18n-title="theme.braun" title="博朗暖灰">
+        <i class="swatch swatch-braun"></i><span class="hide-md">B</span>
+      </button>
+      <button class="seg-btn" type="button" data-theme-set="oscillo" data-i18n-title="theme.oscillo" title="示波器绿">
+        <i class="swatch swatch-oscillo"></i><span class="hide-md">O</span>
+      </button>
+    </div>
+
+    <button class="util-btn" id="soundToggle" type="button" aria-pressed="false" data-i18n-title="top.soundTip" title="切换机械触感微音">
+      <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="hide-lg" data-i18n="top.sound">音效</span>
+    </button>
+
+    <button class="util-btn" id="langToggle" type="button" title="Switch Language / 切换语言">
+      <span id="langBadge">ZH</span>
+    </button>
+
+    <button class="util-btn" id="tokenBtn" type="button" data-i18n-title="top.tokenTip" title="配置可选 GitHub Token 解除匿名限流">
+      <span class="token-dot" id="tokenDot" aria-hidden="true"></span>
+      <span class="hide-lg">API</span>
+    </button>
+
+    <button class="util-btn accent-outline" id="exportBtn" type="button" data-i18n-title="top.exportTip" title="导出 2× 精密建筑测绘海报 PNG">
+      <span class="btn-ico" aria-hidden="true">⤓</span>
+      <span class="hide-sm" data-i18n="top.export">海报</span>
+    </button>
+
+    <button class="util-btn icon-only" id="shareBtn" type="button" data-i18n-title="top.shareTip" title="复制当前城市分享链接">
+      <span aria-hidden="true">↗</span>
+    </button>
+  </div>
+</header>
+
+<!-- ═══════════ 预设城市快捷条 ═══════════ -->
+<div class="preset-strip" id="presetStrip">
+  <div class="preset-scroll" id="presetButtons">
+    <span class="strip-label" data-i18n="preset.label">快捷预设</span>
+    <button class="preset-pill active" type="button" data-preset="tools-showcase">
+      <i class="p-dot"></i>JuanShogan/tools-showcase
+    </button>
+    <button class="preset-pill" type="button" data-preset="cn-lab-report">
+      <i class="p-dot"></i>JuanShogan/cn-lab-report
+    </button>
+    <button class="preset-pill" type="button" data-preset="repo-city">
+      <i class="p-dot"></i>JuanShogan/repo-city
+    </button>
+    <button class="preset-pill" type="button" data-preset="hyperion-engine">
+      <i class="p-dot hot"></i><span data-i18n="preset.hyperion">Hyperion 大都会 (99 楼)</span>
+    </button>
+    <span class="strip-sep" aria-hidden="true"></span>
+    <span class="strip-label" data-i18n="preset.live">在线热仓</span>
+    <button class="preset-pill live-repo" type="button" data-live-repo="vitejs/vite">vitejs/vite</button>
+    <button class="preset-pill live-repo" type="button" data-live-repo="tiangolo/fastapi">tiangolo/fastapi</button>
+    <button class="preset-pill live-repo" type="button" data-live-repo="expressjs/express">expressjs/express</button>
+  </div>
+
+  <div class="status-pill" id="sourceStatus" aria-live="polite">
+    <span class="live-dot" id="sourceDot" aria-hidden="true"></span>
+    <span id="sourceLabel">准备就绪</span>
+  </div>
+</div>
+
+<!-- ═══════════ 主立体沙盘视口 ═══════════ -->
+<main class="workspace" id="top">
+  <section class="viewport" id="viewport" aria-label="代码城市等距画布">
+    <canvas id="cityCanvas"></canvas>
+
+    <!-- 拖拽本地文件夹覆盖层 -->
+    <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+      <div class="drop-frame">
+        <span class="drop-icon">⊞</span>
+        <strong data-i18n="drop.title">松开鼠标 · 扫描本地代码目录</strong>
+        <p data-i18n="drop.sub">全部解析在浏览器本地完成，0 字节上传云端</p>
+      </div>
+    </div>
+
+    <!-- 左上角实时测绘遥测卡 -->
+    <aside class="hud-telemetry" id="hudTelemetry">
+      <div class="tele-head">
+        <span class="tele-kicker" id="teleSource">OFFLINE SNAPSHOT</span>
+        <span class="tele-branch" id="teleBranch">main</span>
+      </div>
+      <h1 class="tele-repo" id="teleRepoName">JuanShogan/tools-showcase</h1>
+      <p class="tele-desc" id="teleRepoDesc"></p>
+
+      <div class="tele-stats">
+        <div class="tele-stat">
+          <strong id="statFiles">0</strong>
+          <span data-i18n="stat.buildings">建筑 / 文件</span>
+        </div>
+        <div class="tele-stat">
+          <strong id="statDistricts">0</strong>
+          <span data-i18n="stat.districts">目录街区</span>
+        </div>
+        <div class="tele-stat">
+          <strong id="statSize">0 KB</strong>
+          <span data-i18n="stat.volume">代码总量</span>
+        </div>
+        <div class="tele-stat">
+          <strong id="statStars">—</strong>
+          <span data-i18n="stat.stars">Stars</span>
+        </div>
+      </div>
+
+      <!-- 语言分布彩条 -->
+      <div class="lang-bar" id="langBar" aria-label="语言占比分布"></div>
+    </aside>
+
+    <!-- 左下角语言过滤图例 -->
+    <aside class="hud-legend" id="hudLegend" aria-label="语言筛选器">
+      <div class="legend-head">
+        <span data-i18n="legend.title">语言滤镜</span>
+        <button class="legend-clear" id="legendClear" type="button" hidden data-i18n="legend.clear">显示全部</button>
+      </div>
+      <div class="legend-chips" id="legendChips"></div>
+    </aside>
+
+    <!-- 底部中央操控仪表台 -->
+    <div class="hud-dock" id="hudDock">
+      <div class="dock-group" role="group" aria-label="渲染模式">
+        <button class="dock-btn active" type="button" data-mode="solid" data-i18n="mode.solid">实体</button>
+        <button class="dock-btn" type="button" data-mode="blueprint" data-i18n="mode.blueprint">蓝图</button>
+        <button class="dock-btn" type="button" data-mode="heatmap" data-i18n="mode.heatmap">热力</button>
+      </div>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <div class="dock-group" role="group" aria-label="高度算法">
+        <button class="dock-btn active" type="button" data-scale="code" data-i18n="scale.code" data-i18n-title="scale.codeTip" title="代码文件权重更高，突出核心架构">代码优先</button>
+        <button class="dock-btn" type="button" data-scale="log" data-i18n="scale.log" data-i18n-title="scale.logTip" title="纯按文件字节大小对数缩放">纯体积</button>
+      </div>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <div class="dock-group" role="group" aria-label="摄像机控制">
+        <button class="dock-btn mono" id="rotLeftBtn" type="button" title="逆时针旋转 90° (Q)">↺ Q</button>
+        <button class="dock-btn mono" id="rotRightBtn" type="button" title="顺时针旋转 90° (E)">E ↻</button>
+        <button class="dock-btn mono" id="zoomOutBtn" type="button" title="缩小 (-)">−</button>
+        <button class="dock-btn mono" id="zoomInBtn" type="button" title="放大 (+)">+</button>
+        <button class="dock-btn" id="autoOrbitBtn" type="button" aria-pressed="false" data-i18n="cam.orbit" title="缓慢环绕巡航 (O)">巡航</button>
+        <button class="dock-btn" id="resetCamBtn" type="button" data-i18n="cam.reset" title="重置居中视角 (R)">居中</button>
+      </div>
+    </div>
+
+    <!-- 右下角操作指南微标 -->
+    <div class="hud-hints" id="hudHints">
+      <span data-i18n="hint.drag">左键平移</span>
+      <i>·</i>
+      <span data-i18n="hint.orbit">右键/Shift 自由环绕</span>
+      <i>·</i>
+      <span data-i18n="hint.wheel">滚轮缩放</span>
+      <i>·</i>
+      <span data-i18n="hint.click">点击建筑检视源码</span>
+    </div>
+
+    <!-- 鼠标悬停建筑浮标 -->
+    <div class="hover-card" id="hoverCard" aria-hidden="true">
+      <div class="hc-top">
+        <i class="hc-dot" id="hcDot"></i>
+        <strong id="hcName">index.html</strong>
+        <span class="hc-lang" id="hcLang">HTML</span>
+      </div>
+      <div class="hc-path" id="hcPath">root / index.html</div>
+      <div class="hc-meta">
+        <span id="hcSize">52.8 KB</span>
+        <i>·</i>
+        <span id="hcLoc">~1,120 lines</span>
+        <i>·</i>
+        <span id="hcType">阶梯塔</span>
+      </div>
+    </div>
+
+    <!-- 加载进度遮罩 -->
+    <div class="loader-pill" id="loaderPill" hidden>
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="loaderText">正在测绘仓库结构…</span>
+    </div>
+  </section>
+
+  <!-- ═══════════ 右侧建筑测绘检视抽屉 ═══════════ -->
+  <aside class="inspector" id="inspector" aria-hidden="true">
+    <div class="insp-head">
+      <div class="insp-badge-row">
+        <span class="insp-tag" id="inspArchetype">TOWER // 代码摩天楼</span>
+        <button class="insp-close" id="inspClose" type="button" aria-label="关闭检视面板">✕</button>
+      </div>
+      <h2 class="insp-title" id="inspTitle">script.js</h2>
+      <p class="insp-path" id="inspPath">assets/script.js</p>
+    </div>
+
+    <div class="insp-body">
+      <div class="insp-metrics">
+        <div class="metric-box">
+          <span data-i18n="insp.lang">语言类型</span>
+          <strong><i class="m-dot" id="inspLangDot"></i><em id="inspLang">JavaScript</em></strong>
+        </div>
+        <div class="metric-box">
+          <span data-i18n="insp.size">文件体积</span>
+          <strong id="inspSize">69.1 KB</strong>
+        </div>
+        <div class="metric-box">
+          <span data-i18n="insp.lines">估算行数</span>
+          <strong id="inspLoc">~1,580</strong>
+        </div>
+        <div class="metric-box">
+          <span data-i18n="insp.share">仓库占比</span>
+          <strong id="inspShare">12.4%</strong>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="insp-sec-head">
+          <span data-i18n="insp.district">所属街区档案</span>
+          <strong id="inspDistrictName">assets/</strong>
+        </div>
+        <div class="sibling-list" id="inspSiblings"></div>
+      </div>
+
+      <div class="insp-section insp-code-sec">
+        <div class="insp-sec-head">
+          <span data-i18n="insp.preview">源码片段预览</span>
+          <button class="mini-btn" id="loadCodeBtn" type="button" data-i18n="insp.fetchCode">拉取源码</button>
+        </div>
+        <pre class="code-box" id="inspCodeBox"><code>// 点击「拉取源码」在线预览文件内容</code></pre>
+      </div>
+    </div>
+
+    <div class="insp-foot">
+      <a class="btn-primary full" id="inspOpenGithub" href="https://github.com/JuanShogan/tools-showcase" target="_blank" rel="noopener">
+        <span data-i18n="insp.openGh">在 GitHub 查看此文件 ↗</span>
+      </a>
+      <button class="util-btn" id="inspCopyPath" type="button" data-i18n="insp.copyPath">复制路径</button>
+    </div>
+  </aside>
+</main>
+
+<!-- ═══════════ 建筑模糊搜索面板 (/ 或 Ctrl+K) ═══════════ -->
+<div class="modal-backdrop" id="searchModal" aria-hidden="true">
+  <div class="modal-box search-box" role="dialog" aria-modal="true" aria-label="搜索建筑">
+    <div class="search-head">
+      <span class="search-ico" aria-hidden="true">⌕</span>
+      <input
+        class="search-input"
+        id="searchInput"
+        type="text"
+        placeholder="输入文件名、路径或语言，回车自动飞镜定位…"
+        data-i18n-placeholder="search.placeholder"
+        autocomplete="off"
+        spellcheck="false"
+      >
+      <button class="kbd-close" id="searchClose" type="button">ESC</button>
+    </div>
+    <ul class="search-list" id="searchList" role="listbox"></ul>
+    <div class="search-foot">
+      <span data-i18n="search.hint">↑↓ 选择建筑 · Enter 飞镜聚焦 · ESC 关闭</span>
+      <span id="searchCount">0</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 可选 GitHub Token 配置弹窗 ═══════════ -->
+<div class="modal-backdrop" id="tokenModal" aria-hidden="true">
+  <div class="modal-box token-box" role="dialog" aria-modal="true" aria-labelledby="tokenTitle">
+    <div class="modal-head">
+      <h3 id="tokenTitle" data-i18n="token.title">GitHub API 令牌（可选）</h3>
+      <button class="insp-close" id="tokenClose" type="button" aria-label="关闭">✕</button>
+    </div>
+    <p class="modal-note" data-i18n="token.desc">
+      GitHub 匿名访问限额为每小时 60 次。若遇到 403 限流或想查看私有仓库，可填入只读 Personal Access Token，将限额提升至 5,000 次/小时。令牌仅保存在当前浏览器 localStorage，只会直接发往 api.github.com。
+    </p>
+    <input
+      class="token-input"
+      id="tokenInput"
+      type="password"
+      placeholder="ghp_xxxxxxxxxxxxxxxxxxxx 或 github_pat_..."
+      autocomplete="off"
+      spellcheck="false"
+    >
+    <div class="modal-actions">
+      <button class="btn-primary" id="tokenSaveBtn" type="button" data-i18n="token.save">保存到本地</button>
+      <button class="util-btn" id="tokenClearBtn" type="button" data-i18n="token.clear">清除令牌</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 全局轻提示 Toast ═══════════ -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/i18n.js"></script>
+<script src="assets/sound.js"></script>
+<script src="assets/presets.js"></script>
+<script src="assets/github-loader.js"></script>
+<script src="assets/city-layout.js"></script>
+<script src="assets/city-engine.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
